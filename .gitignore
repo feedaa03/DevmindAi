@@ -9,3 +9,7 @@ __pycache__/
 .DS_Store
 .pytest_cache/
 node_modules/
+.ruff_cache/
+
+# Personal documents (e.g. CV) do not belong in the repo
+*.pdf
