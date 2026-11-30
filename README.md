@@ -1,77 +1,109 @@
-# DevMind AI — Local development and public experimental deployment
+# DevMind AI
 
-The project now consists of a static interface (Netlify) and an API interface with FastAPI (Render). The current Python analyzer is real but preliminary and based on static rules; there are no real LLM or RAG models or actual Pull Request creation yet.
+DevMind AI is a **rule-based static analyzer for Python files**, with a FastAPI API and a small web UI.
+You upload one `.py` file; it is parsed (never executed) and checked against five fixed rules.
 
-## Local running on macOS
+**Planned, not built yet:** LLM-based suggestions and pull request creation. Despite the name, there is currently no LLM, RAG, or GitHub integration in this project.
 
-Open Terminal in the project folder. Run the interface in the first window:
+## What it checks
 
-```bash
+| Rule | Severity | Finds |
+|---|---|---|
+| DM001 | high | Calls to `eval(...)` or `builtins.eval(...)` |
+| DM002 | medium | Bare `except:` |
+| DM003 | low | Functions longer than 50 lines |
+| DM004 | low | Trailing whitespace (outside multi-line strings) |
+| DM005 | low | Missing newline at the end of the file |
 
-python3 -m http.server 5500 --directory frontend
+## Architecture
 
+```text
+Browser: frontend/ (static HTML + JS, Netlify)
+   |
+   |  POST /analyze  (multipart .py file)
+   v
+FastAPI: backend/app/main.py (Render)
+   |  checks extension, size, encoding, empty file
+   v
+Analyzer: backend/app/analyzer.py
+   |  ast.parse -> runs each check_* rule -> sorts by severity
+   v
+JSON findings (or a structured error)
 ```
 
-In a second window:
+## API
+
+- `GET /health` returns the service status.
+- `POST /analyze` takes a multipart field named `file`.
+
+Errors look like `{"detail": {"code": "...", "message": "..."}}`:
+
+| Status | Code | When |
+|---|---|---|
+| 415 | `unsupported_file_type` | Not a `.py` file |
+| 413 | `file_too_large` | Over 200 KB (200,000 bytes) |
+| 400 | `not_utf8` | Not UTF-8 text |
+| 400 | `empty_file` | Empty or only whitespace |
+| 422 | `parse_error` | Not parseable as Python; includes `filename`, `line` (may be null) and `reason` |
+
+A request with no file gets FastAPI's standard 422 validation error.
+
+## Run locally
+
+Requires Python 3.10 or newer (Render is configured for 3.12). Backend:
 
 ```bash
-
 cd backend
-
 python3 -m venv .venv
-
 source .venv/bin/activate
-
-python -m pip install -r requirements.txt
-
+python -m pip install -r requirements-dev.txt
 uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
-
 ```
 
-Open http://127.0.0.1:5500. The local interface configuration is located in `frontend/config.js`.
+Frontend, in a second terminal from the project root:
 
-## General publication
-
-### 1. Publish the Backend on Render
-
-1. Push the project folder to the GitHub repository.
-
-2. In Render, choose New > Blueprint, then choose the repository that contains `render.yaml`.
-
-3. Add the value of `ALLOWED_ORIGINS` after creating a Netlify site, such as `https://your-site-name.netlify.app` (without a forward slash at the end).
-
-4. After publishing, test `https://YOUR-API.onrender.com/health`.
-
-### 2. Connect the interface to the cloud API endpoint
-
-Modify `frontend/config.js` to contain the real API link:
-
-```js
-
-window.DEVMIND_CONFIG = {
-
-API_BASE_URL: 'https://YOUR-API.onrender.com'
-
-};
-
+```bash
+python3 -m http.server 5500 --bind 127.0.0.1 --directory frontend
 ```
 
-Do not put any secret keys in this file; it is sent to every visitor.
+Open http://127.0.0.1:5500. No configuration is needed locally. To change the allowed CORS origins, see `backend/.env.example`.
 
-### 3. Publish the interface on Netlify
+## Run the tests
 
-Import the GitHub repository in Netlify. Setting up `netlify.toml` specifies `frontend` as the publishing directory. After any modifications and pushing it to GitHub, Netlify will automatically rebuild the site if the repository linking is enabled.
+```bash
+cd backend
+source .venv/bin/activate
+pytest
+```
 
-## What is actually working now
+## Deploy
 
-- `GET /health` to check the service.
+1. **Backend (Render):** create a Blueprint from this repository (`render.yaml`) and set `ALLOWED_ORIGINS` to the exact frontend origin, without a trailing slash.
+2. **Frontend (Netlify):** set `API_BASE_URL` in `frontend/config.js` to the Render URL. `netlify.toml` publishes the `frontend` folder. Never put secrets in `config.js`; every visitor receives it.
 
-- `POST /analyze` to receive a `.py` file with a maximum of 200 KB and analyze basic rules such as bare `eval` and `except:`, long functions and final newlines.
+## Design decisions
 
-- The interface calls the API and displays the actual analysis results.
+- **Why `ast` over regex?** Text search cannot tell a real `eval()` call from the word in a comment or string. The syntax tree can, and it gives exact line numbers. DM004 and DM005 check layout, which the tree does not store, so they read the text.
+- **Why FastAPI?** File uploads, input validation, and generated API docs (`/docs`) with very little code.
+- **Why a 200 KB limit?** Enough for ordinary source files, while bounding the parsing work for one request.
+- **Why never execute the code?** Uploads are untrusted. Parsing inspects the code without running it.
 
-- Set up a separate API address in `frontend/config.js`.
+### Known limitations
 
-## Still experimental or incomplete
+- One file at a time; no cross-file analysis.
+- Rules look at syntax only: an alias (`e = eval; e(x)`) is missed, and a user-defined function named `eval` is flagged.
+- DM004 can miss whitespace between string pieces that Python joins implicitly.
+- The server's Python version decides which syntax is accepted.
+- The 200 KB check runs after the framework has received the upload, so a public deployment also needs a request-size limit at the proxy.
+- No authentication or rate limiting. Analysis runs in the request, so a slow file delays others.
+- The Arabic UI translates titles, recommendations and errors, but evidence text is English.
 
-- Control panel numbers and some repair/test cards in the design are illustrative data, not live statistics. Do not rely on them as actual measurements.
+## Roadmap
+
+None of these are implemented:
+
+- [ ] Rate limiting and an upload limit at the proxy
+- [ ] More rules (for example mutable default arguments)
+- [ ] Multi-file or repository analysis
+- [ ] LLM-based suggestions
+- [ ] Pull request creation
