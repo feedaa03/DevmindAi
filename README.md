@@ -3,6 +3,8 @@
 DevMind AI is a **rule-based static analyzer for Python files**, with a FastAPI API and a small web UI.
 You upload one `.py` file; it is parsed (never executed) and checked against five fixed rules.
 
+**Live demo:** https://devmind-ai-web.onrender.com (the first request can take about a minute while the free API wakes up)
+
 **Planned, not built yet:** LLM-based suggestions and pull request creation. Despite the name, there is currently no LLM, RAG, or GitHub integration in this project.
 
 ## What it checks
