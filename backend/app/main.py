@@ -10,7 +10,7 @@ from app.analyzer import SourceParseError, analyze_python
 app = FastAPI(title="DevMind AI", version="0.1.0",
               description="MVP: rule-based static analysis of Python files")
 
-# Set ALLOWED_ORIGINS in the cloud host, e.g. https://your-site.netlify.app
+# Set ALLOWED_ORIGINS in the cloud host, e.g. https://your-site.onrender.com
 # Local development origins are included by default.
 _default_origins = "http://localhost:3000,http://127.0.0.1:5500,http://localhost:5500"
 _allowed_origins = os.getenv("ALLOWED_ORIGINS", _default_origins)

@@ -18,11 +18,11 @@ You upload one `.py` file; it is parsed (never executed) and checked against fiv
 ## Architecture
 
 ```text
-Browser: frontend/ (static HTML + JS, Netlify)
+Browser: frontend/ (static HTML + JS, Render static site)
    |
    |  POST /analyze  (multipart .py file)
    v
-FastAPI: backend/app/main.py (Render)
+FastAPI: backend/app/main.py (Render web service)
    |  checks extension, size, encoding, empty file
    v
 Analyzer: backend/app/analyzer.py
@@ -78,8 +78,13 @@ pytest
 
 ## Deploy
 
-1. **Backend (Render):** create a Blueprint from this repository (`render.yaml`) and set `ALLOWED_ORIGINS` to the exact frontend origin, without a trailing slash.
-2. **Frontend (Netlify):** set `API_BASE_URL` in `frontend/config.js` to the Render URL. `netlify.toml` publishes the `frontend` folder. Never put secrets in `config.js`; every visitor receives it.
+`render.yaml` defines both services on Render: the API (free web service) and the frontend (static site).
+
+1. Create a Blueprint from this repository.
+2. Set `ALLOWED_ORIGINS` on the API to the exact frontend URL, without a trailing slash.
+3. If Render gives the API a different URL, update it in `frontend/config.js`.
+
+The free API sleeps when idle, so the first request after a break can take about a minute.
 
 ## Design decisions
 

@@ -16,4 +16,4 @@ Run the tests with `pytest`.
 - `GET /health`
 - `POST /analyze` with multipart field `file` (.py only; max 200 KB)
 
-For cloud deployment, set `ALLOWED_ORIGINS` to a comma-separated list of exact frontend origins, e.g. `https://your-site.netlify.app`.
+For cloud deployment, set `ALLOWED_ORIGINS` to a comma-separated list of exact frontend origins, e.g. `https://your-site.onrender.com`.
